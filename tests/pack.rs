@@ -518,6 +518,15 @@ fn openkumite(pack: &Hashed) {
     let extras: serde_json::Value = serde_json::from_str(skin.extras().as_ref().unwrap().get()).unwrap();
     assert_eq!((extras["cloth"].as_array().map(Vec::len), &extras["cloth"][0]["node"]), (Some(36), &98.into()));
     assert!(extras["follow"].is_null() && extras["moveset"].is_null());
+    // (format 90) what pushes them (pack part 9), and every arena's wind
+    let (bodies, cloth) = (extras["bodies"].as_array().unwrap(), extras["cloth"].as_array().unwrap());
+    let pushed: Vec<usize> =
+        (cloth.iter().flat_map(|c| c["bodies"].as_array().unwrap())).map(|b| b.as_u64().unwrap() as usize).collect();
+    assert!(!pushed.is_empty() && pushed.iter().all(|&b| b < bodies.len()));
+    let stages = load("gamedata/stages.json");
+    assert!(
+        stages["stages"].as_array().unwrap().iter().all(|s| s["wind"]["waves"].as_array().map(Vec::len) == Some(3))
+    );
     // (format 78) Unknown's wolf: 16 nodes from 98 (her root's follower), the hips 112 and 113 her thighs'; her
     // blades: Kunimitsu's on hand A, Yoshimitsu's on hand B
     let (unknown, ..) = gltf::import_slice(pack.read("assets/characters/model_693.glb").unwrap()).unwrap();

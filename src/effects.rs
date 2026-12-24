@@ -118,7 +118,7 @@ pub fn stages(
             let alpha = if a == 14 { 0 } else { alpha };
             Some(json!({"id": a, "shadow": {"toward": [x * s, y * s, z * s], "colour": [0, 0, 0], "alpha": alpha as f64 / 128.0},
                 "lights": {"toward": [v(0), v(1), v(2)], "colour": [v(3), v(4), v(5)], "ambient": v(6)},
-                "scene_lights": {"toward": [u(0), u(1), u(2)], "colour": [u(3), u(4), u(5)], "ambient": u(6)}, "dust": dust, "people": people, "walk": walk, "scales": scales.get(&a), "objects": crate::objects::motion(elf, a), "flare": flare(a),
+                "scene_lights": {"toward": [u(0), u(1), u(2)], "colour": [u(3), u(4), u(5)], "ambient": u(6)}, "dust": dust, "people": people, "walk": walk, "wind": wind(elf, a), "scales": scales.get(&a), "objects": crate::objects::motion(elf, a), "flare": flare(a),
                 "weather": fx.get(&a).and_then(|(e, cells)| weather(elf, a, e, cells))}))
         })
         .collect();
