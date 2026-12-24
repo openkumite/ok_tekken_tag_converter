@@ -92,8 +92,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 /// `people` on arenas 21 and 22, whose sets only endings show; 82: the floor window's cells no longer x mirrored;
 /// stages.json `shadow` along the scenes' light 0, none on arena 14; 84: fighters skinned from the file's bind, where
 /// a vertex's places on its nodes meet); 85: `select.quick.names.bodies`; 87: sound.json's
-/// voice rows' `attack` and `hurt`, `attack_voice`, `hurt_voice`, `swing`, `script_kind_3`).
-pub const FORMAT: i64 = 89;
+/// voice rows' `attack` and `hurt`, `attack_voice`, `hurt_voice`, `swing`, `script_kind_3`; 90: what pushes the swaying nodes, skins' extras `bodies` and `cloth`'s `bodies` and
+/// `stretch`; stages.json `wind`).
+pub const FORMAT: i64 = 90;
 /// What a pack's manifest names it.
 pub const KIND: &str = "ttt";
 
@@ -327,16 +328,25 @@ pub fn convert(ctx: &Ctx, src: &dyn DiscFile, research: bool, skip: &[&str]) -> 
                 if let Some(s) = slot {
                     m.place_joints(&fight::places(&a.elf, body, s)?);
                 }
-                // Roger's and True Ogre's ids 3, 6, 9 hang on their swayed slots 18-20 (0x34D038, player flag 0x2000)
-                let held: &[i32] = if matches!(body, 17 | 20) { &[3, 6, 9] } else { &[] };
+                // Roger's and True Ogre's ids 3, 6, 9 hang on their swayed slots 18-20 (0x34D038, player flag 0x2000);
+                // Mokujin's and Unknown's blades and her wolf (`moveset`, `follow`) do not sway either
+                let held: &[i32] = match body {
+                    17 | 20 => &[3, 6, 9],
+                    15 => &[123, 126, 129],
+                    33 => &[57, 60, 63, 66, 69, 73, 74, 76, 77, 79, 80, 82, 83, 84, 88, 89, 120, 123, 126, 129],
+                    _ => &[],
+                };
                 let tag_a = pack.as_ref().and_then(|p| p.iter().find(|c| c.starts_with(b"PS2TagA")));
                 let cloth = pack
                     .as_ref()
                     .zip(tag_a)
-                    .and_then(|(p, f)| Some(model::cloth(f, p.get(10)?, held)))
+                    .and_then(|(p, f)| Some(model::cloth(f, p.get(10)?, p.get(9)?, held)))
                     .unwrap_or_default();
                 let mut more = serde_json::Map::new();
                 more.insert("cloth".into(), json!(cloth));
+                if let Some((f, c)) = tag_a.zip(pack.as_ref().and_then(|p| p.get(9))) {
+                    more.insert("bodies".into(), json!(model::bodies(f, c)));
+                }
                 if let (Some(f), true) = (tag_a, body == 33) {
                     more.insert("follow".into(), json!(model::wolf(f)));
                 }

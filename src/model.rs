@@ -109,9 +109,12 @@ pub fn wing_frames(t: &[u8]) -> Vec<Vec<[f32; 7]>> {
 /// shared skeleton whose id (+0x1C) has a record in its pack's part 10 (0x34E130 matches them; 0x20 bytes a record,
 /// to `u16` 0xFFFF: `s8 keep, gravity` hundredths, `s16 frames, length`, `s16` limits in degrees (y max, min, z max,
 /// min; equal: none), `s16 id`, `u8 flags`, `s8 wind` hundredths). `{node, keep, gravity, frames, length (m), limits
-/// (radians), flags, wind}` each; not those whose record keeps them still (no keep, no gravity: True Ogre's wings,
+/// (radians), flags, wind, stretch, bodies}` each ([`bodies`]'s numbers); not those whose record keeps them still (no keep, gravity, wind or stretch: True Ogre's wings,
 /// which their track turns) nor `held` ids (taken from the strike slots past 17 instead, 0x34D038).
-pub fn cloth(model: &[u8], records: &[u8], held: &[i32]) -> Vec<Value> {
+///
+/// `stretch` (+0x12, +0x13, hundredths): how much longer along its x a node is drawn pointing straight up, and straight
+/// down (0x34DCA4).
+pub fn cloth(model: &[u8], records: &[u8], capsules: &[u8], held: &[i32]) -> Vec<Value> {
     let count = u32le(model, 0x14).and_then(|e| e.checked_sub(0x7c)).map_or(0, |e| e as usize / 0x20).min(NODES);
     let s8 = |r: &[u8], o: usize| r.get(o).map_or(0, |&b| b as i8);
     let s16 = |r: &[u8], o: usize| u16le(r, o).map_or(0, |v| v as i16);
@@ -120,11 +123,76 @@ pub fn cloth(model: &[u8], records: &[u8], held: &[i32]) -> Vec<Value> {
     (SKELETON..count)
         .filter_map(|i| {
             let id = Some(u32le(model, 0x7c + 0x20 * i + 0x1c)? as i32).filter(|id| *id != -1 && !held.contains(id))?;
-            let r: &[u8] = recs.iter().copied().find(|r| i32::from(s16(*r, 0xe)) == id && (r[0] != 0 || r[1] != 0))?;
+            let r: &[u8] = recs.iter().copied().find(|r| i32::from(s16(*r, 0xe)) == id && [0, 1, 0x11, 0x12, 0x13].iter().any(|&k| r.get(k).is_some_and(|b| *b != 0)))?;
             let deg = |o: usize| f64::from(s16(r, o)) * f64::from(std::f32::consts::PI) / 180.0;
             Some(json!({"node": i, "keep": f64::from(s8(r, 0)) / 100.0, "gravity": f64::from(s8(r, 1)) / 100.0,
                 "frames": s16(r, 2), "length": f64::from(s16(r, 4)) * SCALE, "limits": [deg(6), deg(8), deg(10), deg(12)],
-                "flags": r.get(0x10).copied().unwrap_or(0), "wind": f64::from(s8(r, 0x11)) / 100.0}))
+                "flags": r.get(0x10).copied().unwrap_or(0), "wind": f64::from(s8(r, 0x11)) / 100.0,
+                "stretch": [f64::from(s8(r, 0x12)) / 100.0, f64::from(s8(r, 0x13)) / 100.0], "bodies": pushed_by(capsules, id)}))
+        })
+        .collect()
+}
+
+/// A capsule's size in part 9.
+const BODY: usize = 0x60;
+
+/// The capsules of a pack's part 9 (their count is the first one's first word) that push the swaying node of `id`, in
+/// their order: after them `u16` lists, each `u16 id, count` and the capsules' numbers (0x34E3D4).
+fn pushed_by(capsules: &[u8], id: i32) -> Vec<u16> {
+    let Some(mut o) = u32le(capsules, 0).map(|n| (n as usize).saturating_mul(BODY)) else { return vec![] };
+    let lists = u16le(capsules, o).unwrap_or(0);
+    o = o.saturating_add(2);
+    for _ in 0..lists {
+        let (Some(of), Some(n)) = (u16le(capsules, o), u16le(capsules, o + 2)) else { break };
+        if i32::from(of) == id {
+            return (0..usize::from(n)).filter_map(|k| u16le(capsules, o + 4 + 2 * k)).collect();
+        }
+        o += 4 + 2 * usize::from(n);
+    }
+    vec![]
+}
+
+/// What pushes a fighter's swaying nodes (part 9: 0x34D7F8, 0x34C300): `{node, kind, matrix (its node's space, columns),
+/// radii (m)}` each. Kind 0 an ellipsoid, 1 an upright elliptic cylinder (`radii[1]` half its height), 2 a point the
+/// tip stays `radii[2]` from (the pieces of a skirt hold each other). The node is one of the shared skeleton's through
+/// the table 0x43BCA0, else the one whose id is 98 less.
+pub fn bodies(model: &[u8], capsules: &[u8]) -> Vec<Value> {
+    // (0x43BCA0 is the identity but for the forearms' and the shins' twist copies)
+    const MOVED: [(usize, usize); 14] = [
+        (34, 37),
+        (35, 34),
+        (36, 35),
+        (37, 36),
+        (59, 62),
+        (60, 59),
+        (61, 60),
+        (62, 61),
+        (84, 86),
+        (85, 84),
+        (86, 85),
+        (93, 95),
+        (94, 93),
+        (95, 94),
+    ];
+    let count = u32le(capsules, 0).unwrap_or(0) as usize;
+    let f = |c: &[u8], o: usize| f64::from(f32le(c, o).unwrap_or(0.0));
+    (capsules.as_chunks::<BODY>().0.iter().take(count))
+        .map(|c| {
+            let (kind, of) = (u32le(c, 4).unwrap_or(0), u32le(c, 8).unwrap_or(0) as usize);
+            let node = match of.checked_sub(SKELETON) {
+                Some(id) => ids(model).find(|n| n.1 as usize == id).map_or(0, |n| n.0),
+                None => MOVED.iter().find(|m| m.0 == of).map_or(of, |m| m.1),
+            };
+            // (0x34BDD8 and 0x34B4E8 take the ellipsoid's and the cylinder's sizes across, 0x34D96C the point's in dm)
+            let scale = match kind {
+                0 => [0.05; 3],
+                1 => [0.01, 0.025, 0.01],
+                _ => [0.1; 3],
+            };
+            let matrix: Vec<f64> =
+                (0..16).map(|k| f(c, 0x20 + 4 * k) * if (12..15).contains(&k) { SCALE } else { 1.0 }).collect();
+            let radii: Vec<f64> = scale.iter().enumerate().map(|(k, s)| f(c, 0x10 + 4 * k) * s).collect();
+            json!({"node": node, "kind": kind, "matrix": matrix, "radii": radii})
         })
         .collect()
 }
@@ -1083,8 +1151,25 @@ mod tests {
         recs[..14].copy_from_slice(&[40, 35, 2, 0, 120, 0, 150, 0, 20, 0, 0xe2, 0xff, 0x6a, 0xff]);
         recs[0xe] = 5;
         (recs[0x11], recs[0x20 + 0xe], recs[0x40], recs[0x41]) = (5, 7, 0xff, 0xff);
-        let c = cloth(&model, &recs, &[]);
-        assert!(cloth(&model, &recs, &[5]).is_empty());
+        (recs[0x12], recs[0x13]) = (0xd8, 20);
+        // two capsules (an ellipsoid on the shin's 93, a point on id 5's node), node 5's list: the second, then the first
+        let mut caps = vec![0u8; 2 * BODY];
+        caps[0] = 2;
+        for (at, v) in [(8, 93u32), (BODY + 4, 2), (BODY + 8, 98 + 5)] {
+            caps[at..at + 4].copy_from_slice(&v.to_le_bytes());
+        }
+        for (at, v) in [(0x10, 2f32), (0x50, 84.0), (BODY + 0x18, 1.4)] {
+            caps[at..at + 4].copy_from_slice(&v.to_le_bytes());
+        }
+        caps.extend([2u16, 7, 1, 0, 5, 2, 1, 0].iter().flat_map(|v| v.to_le_bytes()));
+        let b = bodies(&model, &caps);
+        assert_eq!((b.len(), &b[0]["node"], &b[1]["node"], &b[1]["kind"]), (2, &json!(95), &json!(99), &json!(2)));
+        let near = |v: &Value, to: f64| (v.as_f64().unwrap() - to).abs() < 1e-6;
+        assert!(near(&b[0]["radii"][0], 0.1) && near(&b[0]["matrix"][12], 0.084) && near(&b[1]["radii"][2], 0.14));
+        assert!(bodies(&model, &[]).is_empty() && bodies(&model, &caps[..BODY]).len() == 1);
+        let c = cloth(&model, &recs, &caps, &[]);
+        assert_eq!((&c[0]["bodies"], &c[0]["stretch"]), (&json!([1, 0]), &json!([-0.4, 0.2])));
+        assert!(cloth(&model, &recs, &caps, &[5]).is_empty());
         assert_eq!(c.len(), 1);
         assert_eq!(
             (c[0]["node"].as_u64(), c[0]["keep"].as_f64(), c[0]["gravity"].as_f64()),
@@ -1095,7 +1180,7 @@ mod tests {
             (Some(2), Some(0.12), Some(0.05))
         );
         assert!((c[0]["limits"][3].as_f64().unwrap() + 150f64.to_radians()).abs() < 1e-6);
-        assert!(cloth(&model[..0x40], &recs, &[]).is_empty() && cloth(&model, &[], &[]).is_empty());
+        assert!(cloth(&model[..0x40], &recs, &[], &[]).is_empty() && cloth(&model, &[], &[], &[]).is_empty());
     }
 
     #[test]
