@@ -264,8 +264,9 @@ probably `130_015`, `130_020` / `021` [L].
 | +0x37 | set by the last unlock; changes the ending scene (0x3A97E0) [L] |
 
 **Advancing** (0x3BFCC0: stage + 1, then 0x3BFBB0 applies the schedule): either an arcade clear whose ending is new
-(0x3BFD68), or 50 play points: each finished match adds a per-match value (0x35AE14 -> 0x3BFDF8), not in Tekken
-Bowl or the demo. [H]
+(0x3BFD68), or 50 play points: each finished match adds the number of humans in it (settings
++0x1A, 0x35A980; 0x35AE14 -> 0x3BFDF8), not in Tekken Bowl or the demo; a match ends when a side has its rounds
+(+0x1F, 0x36F860), so each fight of SURVIVAL and TEAM BATTLE is one. The points start from 0 with each stage. [H]
 
 **Schedule 0x440818** (`{u16 stage, u16 kind, u32 character}` up to stage 0xFFFF; kinds by jump table 0x51F2B0):
 kind 0 puts the character in the **CPU pool** (it starts appearing in Arcade), kind 1 makes it **selectable**
