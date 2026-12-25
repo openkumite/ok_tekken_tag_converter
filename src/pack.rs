@@ -21,6 +21,8 @@
 //!                             bowl_NNN.glb Tekken Bowl's bowler motions (file 128 part 0), clips `bowl_NNN`
 //!   stages/stage_NN.glb       the arenas (NN: the arena's number), stages/index.json; bowl_ball.glb, bowl_pin.glb,
 //!                             bowl_deck.glb the bowling hall's ball, pin and pin deck
+//!   stages/demo_NN.bin        arena NN's camera flight, the title loop's demo fight's first frames (u32 frames, then eye,
+//!                             target and H a frame, 7 f32), as on the disc
 //!   gamedata/                 the fight data again (moves' `anim`: their clip), roster.json (with the front end's
 //!                             tables, `front_end`); sound.json, music.json, rounds.json (the sound, music and
 //!                             round-flow tables)
@@ -100,6 +102,7 @@ pub const KIND: &str = "ttt";
 
 const FIGHTERS: usize = 345; // the fighter of costume slot s is file 345 + 3 * s
 const ARENAS: usize = 189; // the geometry of arena n is file 189 + 7 * n
+const FLIGHTS: usize = 183; // the demo fight's camera flight over arena n is file 183 + 7 * n
 const BOWL: usize = 329; // the bowling hall: not in the stage list, and its lane stands at the centre for good
 const MOTIONS: (usize, usize) = (133, 10); // the motions' two banks
 
@@ -443,6 +446,13 @@ pub fn convert(ctx: &Ctx, src: &dyn DiscFile, research: bool, skip: &[&str]) -> 
             let (mut people, mut motions) = (vec![], vec![]);
             let cast = pack.as_ref().filter(|_| research || listed.is_some()).and_then(|p| archive::pack(p.first()?));
             let cast = cast.unwrap_or_default();
+            // the camera flight over it in the title loop's demo fight, as on the disc (0x35D238 variant 0, the one played)
+            if let Some(n) = listed {
+                let flight = a.read(FLIGHTS + 7 * n)?;
+                if !flight.is_empty() {
+                    assets.write(&format!("stages/demo_{n:02}.bin"), &flight)?;
+                }
+            }
             if let Some(n) = listed {
                 let scale = |c: &&[u8]| {
                     crate::f32le(c, 4).filter(|v| v.is_finite() && *v > 0.0).map_or(1.0, |v| f64::from(v) / 1000.0)

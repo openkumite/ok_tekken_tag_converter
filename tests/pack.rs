@@ -53,6 +53,7 @@ impl Vfs for Hashed {
                 "motions/",
                 "stages/index.json",
                 "stages/bowl_",
+                "stages/demo_",
                 "characters/",
                 "audio/index.json",
                 "pictures/141_000",
@@ -345,8 +346,16 @@ fn openkumite(pack: &Hashed) {
     // character's hand poses; format 71: the face poses of the 83 with a face track)
     assert_eq!(
         (count("characters"), count("motions"), count("stages")),
-        (127 * 2 + 83, 4231 + 114, 23 + 1 + 3 + 119 + 294 + 5)
+        (127 * 2 + 83, 4231 + 114, 23 + 1 + 3 + 119 + 294 + 5 + 22)
     );
+    // the demo fight's camera flights: arenas 0-20 and 22, each whole
+    let flights: Vec<&String> = written.keys().filter(|k| k.starts_with("assets/stages/demo_")).collect();
+    assert_eq!(flights.len(), 22);
+    for f in flights {
+        let d = pack.read(f).unwrap();
+        let frames = u32::from_le_bytes(d[..4].try_into().unwrap()) as usize;
+        assert!((202..=900).contains(&frames) && d.len() == 4 + 28 * frames, "{f}");
+    }
     let roster = load("gamedata/roster.json");
     let entries = roster["selections"]["entries"].as_array().unwrap();
     assert_eq!((entries.len(), roster["characters"].as_array().unwrap().len()), (127, 34));
