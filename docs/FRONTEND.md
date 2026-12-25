@@ -71,7 +71,9 @@ visible list by 0x3BD130; a locked entry shows only when its test is true. Choos
 | 11 | OPTIONS | always | section 8 |
 
 Mode 9 in the fight code (life 160, FD 11) is also the **attract demo**: the title loop calls 0x3BA168(9) at
-0x3BCF88. [M] Mode 8 takes arena 20 (the bowling hall). The select screens' titles are table 0x51EC18 (by mode:
+0x3BCF88. [M] Its four fighters (0x3C0CD0) are drawn from the selectable ones, none twice; in half the demos one of the
+first team is the character unlocked last (0x3BFAA8: the schedule's last kind 1 at this stage, none once all are). [H]
+Mode 8 takes arena 20 (the bowling hall). The select screens' titles are table 0x51EC18 (by mode:
 PLAYER SELECT, VS BATTLE SELECT, TEAM BATTLE SELECT, TIME ATTACK SELECT, SURVIVAL SELECT, 1 ON 1 BATTLE SELECT,
 1 ON 1 VS BATTLE SELECT, PRACTICE SELECT, TEKKEN BOWL). [H]
 
