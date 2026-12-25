@@ -416,7 +416,7 @@ and deal theirs through timed property 0x0C):
 - Life (0x3C1350): base = life option table 0x51F5A0[gp-0x7494] (or [gp-0x7492] in one sub-mode); the only
   writer (0x3B1488) sets both to 3, so every normal match uses 140. Modes 1 and 6: per-side value * 140 / 100.
   Mode 9: 160. Then x the body's percent / 100; a solo Unknown x 1.5.
-- Mode 2 (probably survival) restores 15 % of max to health and cap between rounds (0x3C1620).
+- Mode 2 (TEAM BATTLE) and SURVIVAL restore 15 % of max to the winners' health and cap between fights (0x3C1620).
 - Arenas: no wall or ring-out test was looked for. The K.O. sequence timings and the default round-time / rounds
   options (not written by code found here) are not decoded.
 

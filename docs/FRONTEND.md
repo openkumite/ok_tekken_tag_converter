@@ -59,7 +59,7 @@ visible list by 0x3BD130; a locked entry shows only when its test is true. Choos
 |---|---|---|---|
 | 0 | ARCADE | always | section 5 |
 | 1 | VS BATTLE | always | handicap health (FD 11) |
-| 2 | TEAM BATTLE | always | 1-8 per side; 15 % refill between rounds (FD 11 "mode 2") |
+| 2 | TEAM BATTLE | always | 1-8 per side, a tag battle in pairs, one round a fight; 15 % refill for the winners (below, "TEAM BATTLE") |
 | 3 | TIME ATTACK | always | the arcade ladder against the clock |
 | 4 | SURVIVAL | always | "WINS %d"; a tag battle: its records keep two members (0x5203A0), 0x3C1620 gives both 15 % of full health back to health and cap after a win (the winning human side; max x 15 / 100, checked in PCSX2: 300000 / 400000 of 619315 became 392897 / 492897, at most the max), the CPU side starts afresh; checked in PCSX2: two members a side, "SURVIVAL RESULTS" (WINS n, YOU ARE THE GREATEST SURVIVOR!!) after the loss, then the name entry over the arena |
 | 5 | 1 ON 1 (arcade) | always | the arcade ladder, one fighter per side |
@@ -139,7 +139,7 @@ with QUICK SELECT on (settings +8) 52 lower, over a backdrop of its own (section
 | Angry flash | palette set 0x3D-0x42 | | team entry +0x28 >= 120 (FD 10), blinks every 8 frames |
 | Name plate | table **0x5206B8** `{sprite, x offset}` per body: `003_018`-`056` (palette 0x4C) over a streak `003_012` or `003_013` (byte table 0x51F678 by body) | y 58, under the bar | 0x3C1DA0; shown for the member in front |
 | Round lamps | 0x43 lit (`003_014`), 0x45 unlit (`003_015`) | x 250, 228, ... (side 0), 364, 386, ... (side 1); y 60 | one per round to win (only when 2 or more); a new win blinks 180 frames, 11-frame period |
-| Team icons (TEAM BATTLE) | 0x49 (`003_017`, 20 x 25, mirrored for side 1) | y 60, 16 px apart (side 0 from about x 272, side 1 mirrored) | one per remaining member |
+| Team icons (TEAM BATTLE) | 0x49 (`003_017`, 20 x 25, mirrored for side 1) | y 60, 16 px apart (0x3C1F08: side 0 from x 272 - 16 n, side 1 mirrored from its right edge 366 + 16 n) | one per member; the beaten ones red (level 0x641E1E), from the outside in, a new one blinking as the lamps do |
 | Chicken mark | 0x47 (`003_016`) | x 13 or 595, y 400 | when gp-0x7428[side] (CHICKEN MARKING option) |
 | Timer | `003_000` digits [M] | top centre | seconds = (t * 6 / 7 - 1) / 60 (FD 11); INFINITY = `003_004` [M] |
 | Stage | "STAGE %2d" / " FINAL" (0x51ED10 / 0x51ED28, 0x3BBF00) | | alternate every 32 frames on the last stage |
@@ -635,8 +635,10 @@ the eighth fight "FINAL" (0x51F6F0) at 350 over "STAGE" at 385; modes 2, 4 "FIGH
 "PRACTICE" (0x51F710) at 385; modes 1, 6 nothing. The printf's sizes 7 (the words), 8 (FINAL STAGE), 10 (the
 number) and colour 14 (palette 14 of the chrome font, silver edged in red): seen in PCSX2 (arcade, STAGE 1), the
 scales size / 9.6 of the 42-pixel glyphs [M]. The VS screen is silent: the select's music stops as the select ends,
-the fight's starts after the load. Bodies 0x32 and 0x7B take another drawing over the blue
-flame `182_001` (not followed). `front_end.vs`: `background`, `logo`, `logo_y`, `steps`, `portrait`, `feather`,
+the fight's starts after the load. A side
+without a partner stands at (-350 + 38 s, 156 - 3 s) / (800 - 38 s, 156 - 3 s) [C]; Unknown (character 33) alone, but
+not in TEAM BATTLE, takes the partner's place, behind her the wolf `182_000` (292 x 391, feathered 20) at
+(-361 + 38 s, 20 + 3 s) / (708 - 38 s, 20 + 3 s, mirrored) and over it the blue flame `182_001` added [C]. `front_end.vs`: `background`, `logo`, `logo_y`, `steps`, `portrait`, `feather`,
 `places` [side][member] `[x0, dx, y0, dy]`, `team_dy`.
 
 **Small texts** (format 16): the small font `003_002` (upload 4 of file 3): 21 glyphs of 16 x 17 a row in ASCII
@@ -682,16 +684,45 @@ the VS screen holds while the fight loads (273 frames from its first in the arca
 timer out takes both of a side's picks on the same frame. CONTINUE? (0x3BA560): t from 898 down one a frame, the
 digit (t + 100) / 100 after the step; as each digit below 9 begins (remainder 99) the announcer's 0x1047 + digit.
 
+## TEAM BATTLE
+
+Read from the code and played in PCSX2 [C]. Settings +0x42 + 30 x side hold a team: its members (character, costume,
+state 0 waiting, 1 fighting, 2 beaten), +0x5B its size, +0x5C how many were picked by hand.
+
+**Rules** (0x3593F0, 0x3AE440, 0x3C1620). A tag battle, one round a fight whatever FIGHT COUNT says. Two places a side
+(0x440940). The member active when the fight is lost is beaten (a draw: both sides' active ones); the next one waiting
+takes its place and leads the next fight (gp-0x6388), full; its partner keeps its health and cap. With none waiting the
+partner fights alone. The winners' two members get 15 % of the max back to health and cap. Who has nobody left loses.
+
+**Select** (0x3BE118, 0x3CB148). Always QUICK SELECT's kind of screen, without a timer, over the result screens' backdrop
+in gold (0x440748's third). First the size, 1 to 8 (4 at first), left / right (sound 3), any button on (sound 5):
+"12345678" at (75, 340) size 5, colour 10, the chosen one 2 / 0x13 by turns of 4 frames, a line of 21 under it; "n
+PLAYERS" (68 / 108, 386) and "ON TEAM" (85, 416) in colour 7. The CPU's size follows. Then the picks: faces 60 apart
+from (44, 306), four a row, 320 further right for side 1; the locked face for one not picked yet, the random face for
+the CPU's and START's (START leaves the rest to RANDOM); over them, centred at foot 298, size 4, the name under the
+cursor, SELECTED when it is on the team, PLEASE WAIT once done; "VS" at (288, 370) size 7.
+
+**VS** (0x3C3DC0). Once the portraits stand, both teams' faces, 36 x 37, 40 apart from x 150 leftwards and 450
+rightwards at y 350, from the fifth on at y 390; the beaten at level 0x30, RANDOM's as the random face until they fight.
+
+**TEAM BATTLE RESULT** (0x3B6C68), over the arena behind the backdrop, BGM 2. The title at (135, 40) size 5 colour 15. A
+row a fight, 40 frames after the one before: it slides in at 12 a frame for 23 frames (sound 4, the last 5), then moves
+up 2 a frame from y 224; side 0's x to 30, side 1's to 370; clipped to y 64 to 296. In it a panel in the side's colour
+(templates 0x17, 0x18), both faces, the lead inside (0x43B798), the HUD's name plates, "FIGHT" and the number; the
+beaten one dark and its side's panel grey once the row stands. Under them "w - l" (274 / 311 / 338, 332) size 6, "DRAW"
+(284, 360) and their number (308, 380) size 4, the teams' faces 32 x 34, 34 apart from 250 and 360 at y 340. When all
+rows stand (three at least): YOU WIN (179), YOU LOSE (153), WINNER Pn (134) or DRAW (232) at y 400, size 10. Up / down
+scroll by a row, SELECT plays it again, any button leaves.
+
 ## Not decoded
 
 Ranked by how much a player would notice:
 
-1. The VS screen's special portraits (0x3C3948's bodies 0x32, 0x7B).
-2. What sets gp-0x6230 (Xiaoyu's costume 5).
-3. Tekken Bowl's ball and pin physics.
-4. The ending scenes' scripts (descriptor `script*`), the staff roll, which cutscene files (41-128) they use.
-5. The attract loop's code (0x3BCC88's steps 0-2) and PAIR PLAY MODE (0x3C4A28: shown with a multitap).
-6. What settings +8 means beyond the two grid slots; config +0x08 and +0x37.
+1. What sets gp-0x6230 (Xiaoyu's costume 5).
+2. Tekken Bowl's ball and pin physics.
+3. The ending scenes' scripts (descriptor `script*`), the staff roll, which cutscene files (41-128) they use.
+4. The attract loop's code (0x3BCC88's steps 0-2) and PAIR PLAY MODE (0x3C4A28: shown with a multitap).
+5. What settings +8 means beyond the two grid slots; config +0x08 and +0x37.
 
 ## Scripts (`docs/re/`)
 
