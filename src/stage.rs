@@ -472,11 +472,12 @@ pub fn batches(d: &[u8]) -> Vec<Batch> {
         let m = p + 16; // the five quadwords
         let tag = word(m + 68);
         let blend = tag >> 15 & 0x40 != 0;
-        // ALPHA register: 0x44 ordinary blend, 0x48 Cs*As + Cd, 0x89 Cd*As
+        // ALPHA register: 0x44 ordinary blend, 0x48 Cs*As + Cd, 0x89 Cd*As, 0x42 Cd - Cs*As
         let mode = match (blend, byte(m + 16)) {
             (true, 0x48) => 1,
             (true, 0x89) => 2,
             (true, 0x44) => 3,
+            (true, 0x42) => 4,
             _ => 0,
         };
         let tex0 = word(m + 48) as u64 | (word(m + 52) as u64) << 32;
@@ -567,6 +568,7 @@ pub fn glb(scenery: &[Batch], objects: &[Batch], banks: &[Vec<tex::Upload>]) -> 
                         0 => b.floor.then_some("floor"),
                         1 => Some("additive"),
                         2 => Some("shade"),
+                        4 => Some("subtract"),
                         _ => Some(if b.floor { "floor" } else { "blend" }),
                     };
                     glb::set(&mut m, "alphaMode", json!(if b.mode == 0 { "MASK" } else { "BLEND" }));
@@ -830,8 +832,9 @@ pub fn game_glb(
                 if b.mode > 0 {
                     m = json!({"pbrMetallicRoughness": pbr, "doubleSided": true, "alphaMode": "BLEND"});
                 }
-                // glTF has neither added nor multiplying blending: the name tells OpenKumite
-                if let Some(name) = [None, Some("additive"), Some("shade")].get(b.mode as usize).copied().flatten() {
+                // glTF has neither added, multiplying nor subtracting blending: the name tells OpenKumite
+                let names = [None, Some("additive"), Some("shade"), None, Some("subtract")];
+                if let Some(name) = names.get(b.mode as usize).copied().flatten() {
                     glb::set(&mut m, "name", json!(name));
                 }
                 // (`gs_alpha`: its picture's alpha the GS's, 128 is 1)
@@ -1125,6 +1128,11 @@ mod tests {
         floors[1].tiles[0].mode = 1;
         let mut sky = batches(&batch(5, 3000.0));
         sky.extend(batches(&batch(3, 3000.0)).into_iter().map(|b| Batch { mode: 2, ..b }));
+        // (ALPHA 0x42 with PRIM's ABE)
+        let mut taken = batch(3, 3000.0);
+        taken[16 + 16] = 0x42;
+        taken[16 + 68 + 2] |= 0x20;
+        sky.extend(batches(&taken));
         let doc = gltf::Gltf::from_slice(&game_glb("Arena", &sky, &floors, &[], &[], None, None, &[])).unwrap();
         let extras: Value =
             serde_json::from_str(doc.scenes().next().unwrap().extras().as_ref().unwrap().get()).unwrap();
@@ -1142,7 +1150,7 @@ mod tests {
         assert_eq!(count(nodes[0].mesh().unwrap()), Some(5));
         assert_eq!(count(nodes[2].mesh().unwrap()), Some(4 * 4));
         let names: Vec<_> = doc.materials().filter_map(|m| m.name()).collect();
-        assert_eq!(names, ["shade", "additive"]);
+        assert_eq!(names, ["shade", "subtract", "additive"]);
         assert_eq!(nodes[2].mesh().unwrap().primitives().next().unwrap().indices().unwrap().count(), 2 * 3);
         // the floor's cells: their centres and levels
         let prim = nodes[2].mesh().unwrap().primitives().next().unwrap();
