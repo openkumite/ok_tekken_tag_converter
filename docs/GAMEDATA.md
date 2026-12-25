@@ -431,7 +431,7 @@ the stage files no bigger than before); the
 engine moves each cell by whole windows into the window starting at the fight's cell, and draws none further than
 `reach` (table +8) from the fight. Every strip
 is there: since format 14 the additive ones (lights, floor gloss) in materials named `additive`, the darkening ones
-(shadows, dirt) in materials named `shade`. Left out: the background characters; part 3, the object models, are
+(shadows, dirt) in materials named `shade`, **new** the subtracted ones (0x42, arenas 1 and 10) in `subtract`. Left out: the background characters; part 3, the object models, are
 not in the scenery but under node `objects` where their arena's code puts them (since format 14). Each primitive (a picture and a blend mode) has its own
 positions, texture coordinates and vertex colours; the first image is a white texel, which strips without a texture
 draw; each picture is cut to the texels its strips reach (all of it along an axis they repeat it on). **New** (format

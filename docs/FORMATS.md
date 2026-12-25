@@ -326,7 +326,8 @@ draws the texel as it is, so the microcode's colour and alpha do not count; aren
 record, shows its full texture on the PS2. OpenKumite's (format 60): such a batch's colour 128 (1).
 
 Blending, when the strip's PRIM has ABE: ALPHA `0x44` ordinary, `0x48` additive (lights, floor
-gloss; uses the vertex alpha), `0x89` a darkening decal. `TEX0.TCC` says whether the texture's
+gloss; uses the vertex alpha), `0x89` a darkening decal, `0x42` (Cd - Cs x As: arena
+1's two shadows on the ground, arena 10's cloud) subtracted. `TEX0.TCC` says whether the texture's
 alpha counts.
 
 Textures are 4-bit and 8-bit sheets (for example 256x2048 PSMT4 at block 0) with 16-colour
