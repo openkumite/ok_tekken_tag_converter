@@ -392,27 +392,28 @@ pub struct Anim {
 }
 
 /// The lights the arena's VU1 blocks carry for its geometry: the first light record of geometry part 4 (after its
-/// strips; a second one, where there is one, is the fighters', 0x455180's row): `u32 3, f32 ambient[3]`, then three
-/// `{f32 towards[3], f32 colour[3]}`; the blocks have the colours / 128 and half the ambient (seen in PCSX2 on arenas
-/// 4 and 8).
+/// strips; a second one, where there is one, is the fighters', 0x455180's row): `u32 lights (1 to 3), f32 ambient[3]`,
+/// then for each `{f32 towards[3], f32 colour[3]}`; the blocks have the colours / 128 and half the ambient, a light
+/// not there all zeros (seen in PCSX2 on arenas 4 and 8, and 7, whose own record has two).
 /// shortcut: the record is found by its shape, not by the part's header (its words 4-8 not decoded); upgrade when
 /// a part has a look-alike before it
 pub fn light(part: &[u8]) -> Option<Light> {
-    (0..(part.len() + 1).saturating_sub(88)).step_by(4).find_map(|o| {
-        (u32le(part, o)? == 3).then_some(())?;
-        let v: Vec<f32> = (0..21).map(|k| f32le(part, o + 4 + 4 * k)).collect::<Option<_>>()?;
-        let at = |k: usize| -> Option<[f32; 3]> { Some([*v.get(k)?, *v.get(k + 1)?, *v.get(k + 2)?]) };
-        let ambient = at(0)?;
-        let [Some(t0), Some(t1), Some(t2)] = [3, 9, 15].map(at) else { return None };
-        let [Some(c0), Some(c1), Some(c2)] = [6, 12, 18].map(at) else { return None };
+    (0..(part.len() + 1).saturating_sub(40)).step_by(4).find_map(|o| {
+        let n = u32le(part, o).filter(|n| (1..=3).contains(n))? as usize;
+        let at = |k: usize| -> Option<[f32; 3]> {
+            let v = |i: usize| f32le(part, o + 4 + 4 * (k + i));
+            Some([v(0)?, v(1)?, v(2)?])
+        };
         let unit = |t: [f32; 3]| ((t[0] * t[0] + t[1] * t[1] + t[2] * t[2]).sqrt() - 1.0).abs() < 0.01;
         let colour = |c: [f32; 3]| c.iter().all(|v| (0.0..=300.0).contains(v));
-        ([t0, t1, t2].into_iter().all(unit) && [ambient, c0, c1, c2].into_iter().all(colour)).then_some(Light {
-            toward: [t0, t1, t2],
-            colour: [c0, c1, c2],
-            ambient: ambient.map(|a| a / 2.0),
-            fog: None,
-        })
+        let ambient = at(0).filter(|&c| colour(c))?;
+        let mut l =
+            Light { toward: [[0.0; 3]; 3], colour: [[0.0; 3]; 3], ambient: ambient.map(|a| a / 2.0), fog: None };
+        for (k, (t, c)) in l.toward.iter_mut().zip(&mut l.colour).take(n).enumerate() {
+            *t = at(3 + 6 * k).filter(|&t| unit(t))?;
+            *c = at(6 + 6 * k).filter(|&c| colour(c))?;
+        }
+        Some(l)
     })
 }
 
@@ -1048,6 +1049,19 @@ mod tests {
         let l = light(&part).unwrap();
         assert_eq!((l.ambient, l.toward[0], l.colour[0]), ([20.0; 3], [0.0, 1.0, 0.0], [128.0; 3]));
         assert!(light(&part[..40]).is_none());
+        // (arena 7's: two lights, before the fighters' three)
+        let mut two = 2u32.to_le_bytes().to_vec();
+        two.extend(
+            [51.0, 51.0, 51.0, 1.0, 0.0, 0.0, 61.7, 72.1, 74.5, 0.0, 1.0, 0.0, 44.2, 36.3, 30.2f32]
+                .iter()
+                .flat_map(|v| v.to_le_bytes()),
+        );
+        two.extend(&part);
+        let t = light(&two).unwrap();
+        assert_eq!(
+            (t.ambient, t.toward[2], t.colour[1], t.colour[2]),
+            ([25.5; 3], [0.0; 3], [44.2, 36.3, 30.2], [0.0; 3])
+        );
         // a strip facing the light: its colour x 1 + half the ambient; the alpha kept
         let mut b = batches(&batch(3, 0.0)).remove(0);
         b.col = vec![[100, 50, 0, 64]; 3];
