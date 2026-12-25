@@ -814,10 +814,14 @@ a frame unless snapped (gp-0x6FA8).
   camera lasts 13 frames (Tekken 3: 120 / 53 frames, 10 offsets, 16-frame hand-off). Mode 1 blends, then mode 0xD.
 - **Attract / demo** (gp-0x7434 set, by boot 0x357550 and the set-ups at 0x3A97C4, 0x3B91C8, 0x3B96EC...; cleared
   at 0x3BA2CC; skipped while the game state gp-0x74D0 = 8, 0x3ABCC0; the AI uses a fixed profile in the same flag,
-  section 19, so this is most likely the attract / demo fight [I]): mode 0 picks
-  one of 10 programs (0x433010, 10 x {case, frames}; cases 6 / 8 / 12 / 13, 300-600 frames) and cycles modes 5-12
-  (orbit 0x395D20, 0x395EE0, 0x396320, 0x396620; 0x3963C0 picks a preset of 0x509C10 by counter % 5) and plain fight
-  framing. Only here (0x36D420 -> 0x393838 / 0x392E00, per frame 0x393550 in float) are the arena camera paths played:
+  section 19; it is the title loop's demo fight, PCSX2): mode 0 picks
+  one of 10 programs (0x433010, each 10 x {case, frames}; cases 6 / 8 / 12 / 13, 300 frames, the 4th 600) and runs it
+  round and round (0x38C048; the next shot waits for a throw's end). [H, PCSX2] Case 6 (0x395D20): round the two at
+  0.8 of the fight's distance, pitch -90 << 6, 3 a frame (4096 a turn), either way, from a random yaw. Case 12
+  (0x396620): the full distance, pitch +-15 / 30 / 60 / 90, 2 a frame (both pitches << 5 on the variant arena, -60 raw
+  on arena 10). Case 8 (0x395EE0): the eye at P1's root - 0.975 of the distance along x (turned by its facing / 64),
+  y -2200 (-1328 on the variant arena), towards the two's middle, pitched to the floor under P1 less 0x90. Case 13:
+  the fight's camera; only there, until its last 240 frames, do the CPUs tag (gp-0x6FAC). Only here (0x36D420 -> 0x393838 / 0x392E00, per frame 0x393550 in float) are the arena camera paths played:
   file id 0x40 + 4 * arena (the `190 + 7n` files), eye, target and H per frame, H clamp lifted to [1, 10000].
 - **Win pose** (modes 0xE / 0xF, 0x395718 -> 0x35BB58 / per frame 0x35BD20; one camera, the A / B bit is stored but
   not used): eye at the winner's root + R (cos a, sin a), R = H * 5200 / 955 + 1440 (H the live projection gp-0x7420;
