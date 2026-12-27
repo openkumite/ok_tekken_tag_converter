@@ -569,9 +569,19 @@ word 1 or 2, alternating (footsteps), 0x322 = word 0 (landing / fall); 0x323 are
   18, i.e. Nina, Xiaoyu, Julia, Anna, and 0x500D30 for the rest; their first two columns are equal, the other
   columns are not read). Other ids play as written. Victims whose voice row +0x2C is 16 / 17
   (Mokujin, Tetsujin; with gp-0x71D8[side]) or 18, 30, 34 (Gun Jack, Jack-2, P. Jack) take special handlers (0x376818, 0x376790, 0x376728).
+  - The Jacks, 0x376728 (not guarded): voice category 3 (type 5) of their own row: entry 1 for damage below 7 or a
+    Jack whose own move's damage (+0xCA) is below 16; else 3, and 4 on main-loop frames (gp-0x74D8) that are a multiple of 4.
+  - Mokujin and Tetsujin only while their side's switch gp-0x71D8[side] is on: guarded 0x376790, one of the first four
+    of category 3 (table 0x500D00 / 0x500D08, 0x3800D8(4)); not guarded 0x376818, id 525 or 526 (row 17: 532 or 533).
+  - The switch: 0x3768C0 -> 0x376908 for each side, as a match loads (0x36D594) and before each later round (0x36D854):
+    down held (0x4000) on the side's pad turns it on for the side when a human plays it (+0x418 = 0) and for the
+    opponent's when a CPU does; up (0x1000) turns both off; with neither held a match's start turns the side's off.
 - 8: a timed script, index into 0x505C10 -> 4-byte steps at 0x501A78 `{u8 frame, u8 kind, u16 sound}` (kind 0
   effect, 1 own voice or effect, 2 the opponent's, 3 0x376578); sound 0x13 starts a footstep pair.
-- 9: 0x376578(self, opponent, index).
+- 9: 0x376578(self, opponent, index), each frame the entry is reached: 0 mutes the take-off and landing sounds for the
+  frame (gp-0x71A0[side]); 1 (the throw escapes) when the opponent's timed script runs (+0xDC), a voice of the fighter's own
+  (type 2, index 0) and the script stops (0x376138); 2 sets the voice cooldown gp-0x71A8[side] to 1 (no attack voice); 3 one
+  of three sounds on the opponent's side (no move has it). A fighter struck (+0x12F) has its own script stopped (0x375F48).
 Also: the hit that K.O.s plays 0x700A (end bone < 0x0B) or 0x700D; frame `jump start` (move +0x19) plays 0x1012; fighter flag +0x136
 starts a footstep pair (0x1321 now and 4 frames later); +0x137 plays 0x1322.
 
