@@ -27,7 +27,8 @@ model": 18 joints in the arcade slot order, two-matrix vertices; nothing else dr
   objects flagged +0x148 & 1 / 2 (0x3422C0) are drawn again with it: the silhouette falls along the light onto
   them. That pass (0x356C28, pass 5) sets ALPHA **0x46** (Cv = Cd - Cd x As) and TEX0 0x0E_20A13940 (the picture,
   TFX decal, its alpha): the floor is **multiplied** by 1 - TA1 / 0x80 under the silhouette (arena 0: x 0.625).
-  Arena 14 (UNKNOWN) takes 0x342A38 instead (not read): no shadow pass (GS dump: no ALPHA 0x46 strip, 0x1FC49F0 all
+  Arena 14 (UNKNOWN) takes 0x342A38 instead: part 8 drawn once a fighter in the frame itself, its joints mirrored in
+  the floor (y negated), at one depth, 1000 mm behind the fighters' mean (+0x620) [M]: no shadow pass (GS dump: no ALPHA 0x46 strip, 0x1FC49F0 all
   zero) [H].
 
 The shadow's length is not limited [H]: 0x34A5D0 makes the view's axes from the light alone (normalised; across
